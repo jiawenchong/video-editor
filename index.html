@@ -98,7 +98,8 @@ button,input,select{font:inherit;color:inherit}
 .hint{color:var(--ink-soft);font-size:12.5px}
 
 /* side panel */
-.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0;align-self:stretch;contain:size;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
+.panel > .card{flex:none}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .card h2{margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
 .card h3{margin:0;font-size:12px;font-weight:500;letter-spacing:.08em;color:var(--ink-soft)}
@@ -134,7 +135,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
 .zoom input{width:120px;accent-color:var(--blue-deep)}
 
 .tl{position:relative;overflow-x:auto;overflow-y:hidden;border-radius:14px;background:var(--bg);border:1px solid var(--line);touch-action:pan-x}
-.tl-inner{position:relative;height:118px;min-width:100%;cursor:pointer;user-select:none;-webkit-user-select:none}
+.tl-inner{position:relative;height:156px;min-width:100%;cursor:pointer;user-select:none;-webkit-user-select:none}
 .ruler{position:absolute;left:0;right:0;top:0;height:26px}
 .tick{position:absolute;top:0;height:26px;border-left:1px solid var(--line);padding-left:4px;font-family:var(--f-mono);font-size:10.5px;color:var(--ink-soft);font-variant-numeric:tabular-nums;line-height:24px}
 .track{position:absolute;left:0;right:0;top:34px;height:72px}
@@ -144,6 +145,28 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
 .seg .spd{left:auto;right:6px;top:5px;bottom:auto}
 .seg.sel{outline:2.5px solid var(--ink);outline-offset:2px;z-index:2}
 .empty-track{position:absolute;inset:34px 16px 12px;border:2px dashed var(--line);border-radius:12px;display:grid;place-items:center;color:var(--ink-soft);font-size:13px;text-align:center;padding:8px}
+.ttrack{position:absolute;left:0;right:0;top:114px;height:32px}
+.tbar{position:absolute;top:0;height:32px;border-radius:10px;background:var(--surface);border:2px solid var(--lav);display:flex;align-items:center;gap:6px;padding:0 10px;overflow:hidden;cursor:grab;font-size:12px;white-space:nowrap;touch-action:none}
+.tbar .dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 1.5px var(--line)}
+.tbar .t{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tbar .h{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize}
+.tbar .h.l{left:0}.tbar .h.r{right:0}
+.tbar.sel{border-color:var(--ink);background:var(--surface-2);z-index:2}
+.overlay{position:absolute;touch-action:none}
+.tool.txt{background:var(--lav);color:var(--on-mac)}
+.tool.txt:hover{filter:brightness(1.04);background:var(--lav)}
+.tool.txt[disabled]{background:transparent;color:inherit}
+textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:58px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 10px;font-size:15px;line-height:1.45}
+.swatches{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;flex:none}
+.sw.on{outline:2.5px solid var(--ink);outline-offset:2px}
+.sw-custom{position:relative;width:28px;height:28px;border-radius:50%;overflow:hidden;border:2px dashed var(--ink-soft);cursor:pointer;display:grid;place-items:center;flex:none}
+.sw-custom input{position:absolute;inset:-8px;width:44px;height:44px;opacity:0;cursor:pointer}
+.sw-custom svg{width:14px;height:14px;pointer-events:none}
+.sw-custom.on{outline:2.5px solid var(--ink);outline-offset:2px;border-style:solid}
+.row2{display:flex;gap:8px;flex-wrap:wrap}
+.btn.sm{padding:6px 12px;font-size:13px}
+.btn.danger{color:var(--danger)}
 .playhead{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--blue-deep);pointer-events:none;z-index:5}
 .playhead::before{content:"";position:absolute;top:0;left:50%;width:14px;height:14px;border-radius:50% 50% 50% 0;transform:translateX(-50%) rotate(-45deg);background:var(--blue-deep)}
 
@@ -182,6 +205,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
 
 @media (max-width:900px){
   .stage{grid-template-columns:1fr}
+  .panel{contain:none;overflow:visible;align-self:start}
   .zoom{margin-left:0;width:100%}
   .zoom input{flex:1}
 }
@@ -223,6 +247,7 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
     <section class="viewer">
       <div class="screen" id="screen">
         <video id="preview" playsinline preload="auto"></video>
+        <canvas class="overlay" id="overlay" hidden></canvas>
         <div class="drop" id="drop">
           <div class="dots"><i style="background:var(--pink)"></i><i style="background:var(--butter)"></i><i style="background:var(--mint)"></i><i style="background:var(--lav)"></i><i style="background:var(--sky)"></i></div>
           <h2>把影片拖進來開始剪</h2>
@@ -245,6 +270,32 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
     </section>
 
     <aside class="panel">
+      <div class="card" id="textCard" hidden>
+        <h2>文字</h2>
+        <textarea id="textInput" rows="2" aria-label="文字內容" placeholder="在這裡輸入文字，按 Enter 可以換行"></textarea>
+        <h3>顏色</h3>
+        <div class="swatches" id="swatches">
+          <label class="sw-custom" id="customWrap" title="自訂顏色"><input type="color" id="customColor" value="#ffffff" aria-label="自訂顏色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></label>
+        </div>
+        <h3>樣式</h3>
+        <div class="chips" id="styleChips">
+          <button class="chip" data-st="outline">描邊</button>
+          <button class="chip" data-st="fill">純色</button>
+          <button class="chip" data-st="bg">底色</button>
+        </div>
+        <h3>大小</h3>
+        <div class="speed-row">
+          <input type="range" id="textSize" min="3" max="20" step="0.5" value="8" aria-label="文字大小">
+          <output id="textSizeOut">8</output>
+        </div>
+        <h3>出現時間</h3>
+        <p class="clip-info" id="textTime"></p>
+        <div class="row2">
+          <button class="btn sm" id="tStartBtn">從播放頭開始</button>
+          <button class="btn sm" id="tEndBtn">到播放頭結束</button>
+        </div>
+        <button class="btn danger" id="tDelBtn">刪除這段文字</button>
+      </div>
       <div class="card">
         <h2><span class="swatch" id="selSwatch" style="background:var(--line)"></span><span id="selTitle">片段</span></h2>
         <p class="clip-info" id="clipInfo">在下方時間軸點一下片段來選取。</p>
@@ -264,7 +315,8 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
           <dt><kbd>S</kbd></dt><dd>在播放頭位置分割</dd>
           <dt><kbd>Q</kbd></dt><dd>刪掉播放頭左邊（剪頭）</dd>
           <dt><kbd>W</kbd></dt><dd>刪掉播放頭右邊（剪尾）</dd>
-          <dt><kbd>Delete</kbd></dt><dd>刪除選取的片段</dd>
+          <dt><kbd>T</kbd></dt><dd>在播放頭加文字</dd>
+          <dt><kbd>Delete</kbd></dt><dd>刪除選取的片段或文字</dd>
           <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>復原，加 Shift 重做</dd>
           <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>移動一格畫面，加 Shift 移 1 秒</dd>
         </dl>
@@ -282,6 +334,8 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
       <button class="tool" id="delRightBtn" title="向右刪除 (W)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 3v18"/><path d="m13 8 7 8M20 8l-7 8"/></svg><span class="lbl">剪尾</span></button>
       <button class="tool" id="delBtn" title="刪除片段 (Delete)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg><span class="lbl">刪除片段</span></button>
       <span class="sep"></span>
+      <button class="tool txt" id="addTextBtn" title="加文字 (T)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4.5h14V6M12 4.5v15M9 19.5h6"/></svg><span class="lbl">加文字</span></button>
+      <span class="sep"></span>
       <button class="tool" id="moveLBtn" title="片段往前移" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span class="lbl">往前</span></button>
       <button class="tool" id="moveRBtn" title="片段往後移" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg><span class="lbl">往後</span></button>
       <label class="zoom" for="zoom">縮放 <input type="range" id="zoom" min="4" max="320" step="1" value="60"></label>
@@ -290,7 +344,8 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
       <div class="tl-inner" id="tlInner">
         <div class="ruler" id="ruler"></div>
         <div class="track" id="track"></div>
-        <div class="empty-track" id="emptyTrack">加入影片後，片段會排在這裡。點時間軸可以移動播放頭。</div>
+        <div class="ttrack" id="ttrack"></div>
+        <div class="empty-track" id="emptyTrack">加入影片後，片段會排在這裡，文字會排在下面一行。點時間軸可以移動播放頭。</div>
         <div class="playhead" id="playhead" hidden></div>
       </div>
     </div>
@@ -2309,8 +2364,10 @@ function locate(t){
     if (t < starts[i] + d || i === segs.length - 1) return { i, seg: segs[i], local: Math.max(0, Math.min(t - starts[i], d)), d };
   }
 }
-function snapshot(){ undoStack.push(JSON.stringify({segs, sel})); if (undoStack.length > 100) undoStack.shift(); redoStack = []; }
-function restore(json){ const o = JSON.parse(json); segs = o.segs; sel = o.sel; afterEdit(); }
+let texts = [], selText = null;
+const state = () => JSON.stringify({segs, sel, texts, selText});
+function snapshot(){ undoStack.push(state()); if (undoStack.length > 100) undoStack.shift(); redoStack = []; }
+function restore(json){ const o = JSON.parse(json); segs = o.segs; sel = o.sel; texts = o.texts || []; selText = o.selText ?? null; afterEdit(); }
 
 /* ---------- AVI import: read the AVI in JS, decode, re-encode to MP4 ---------- */
 const DHT_B64 = "/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6";
@@ -2809,6 +2866,7 @@ function setPlayIcon(){ $("icoPlay").hidden = playing; $("icoPause").hidden = !p
 /* ---------- editing ---------- */
 function afterEdit(){
   relayout();
+  if (selText != null && !texts.some(t => t.id === selText)) selText = null;
   if (sel != null && !segs.some(s => s.id === sel)) sel = null;
   playT = Math.min(playT, Math.max(0, total - 0.001));
   render();
@@ -2889,13 +2947,14 @@ function render(){
   $("tcTotal").textContent = fmt(total);
   $("clipCount").textContent = has ? `${segs.length} 個片段` : (sources.length ? "所有片段都刪掉了，可以復原或加入影片" : "尚未加入影片");
   ["playBtn","splitBtn","delLeftBtn","delRightBtn"].forEach(id => $(id).disabled = !has);
-  $("exportOpen").disabled = !has;
+  $("exportOpen").disabled = !has; $("addTextBtn").disabled = !has;
   $("undoBtn").disabled = !undoStack.length; $("redoBtn").disabled = !redoStack.length;
   const si = segs.findIndex(s => s.id === sel);
   $("delBtn").disabled = si < 0; $("moveLBtn").disabled = si <= 0; $("moveRBtn").disabled = si < 0 || si >= segs.length - 1;
 
   const inner = $("tlInner"), tlW = $("tl").clientWidth;
-  const width = Math.max(tlW, total * pps + PAD*2 + 40);
+  const span = Math.max(total, ...texts.map(t => t.end));
+  const width = Math.max(tlW, span * pps + PAD*2 + 40);
   inner.style.width = width + "px";
 
   // ruler
@@ -2934,7 +2993,10 @@ function render(){
     if (s.speed !== 1 && w > 40){ const sp = document.createElement("span"); sp.className = "tag spd"; sp.textContent = fmtSpeed(s.speed); el.appendChild(sp); }
     track.appendChild(el);
   });
+  renderTextTrack();
   renderPanel();
+  renderTextPanel();
+  layoutOverlay();
   updateHead();
 }
 function drawStrip(ctx, s, w, scale, ch){
@@ -2970,6 +3032,7 @@ function updateHead(follow){
   const x = PAD + playT * pps;
   $("playhead").style.left = x + "px";
   $("tcNow").textContent = fmt(playT);
+  drawOverlay();
   if (follow){
     const tl = $("tl");
     if (x > tl.scrollLeft + tl.clientWidth - 40 || x < tl.scrollLeft + 10) tl.scrollLeft = x - 60;
@@ -2979,10 +3042,10 @@ function updateHead(follow){
 /* ---------- timeline pointer ---------- */
 let scrubbing = false, scrubRaf = 0;
 $("tlInner").addEventListener("pointerdown", e => {
-  if (!segs.length || e.button > 0) return;
+  if (!segs.length || e.button > 0 || e.target.closest(".tbar")) return;
   pause();
   const segEl = e.target.closest(".seg");
-  if (segEl){ sel = Number(segEl.dataset.id); }
+  if (segEl){ sel = Number(segEl.dataset.id); selText = null; }
   scrubbing = true; $("tlInner").setPointerCapture(e.pointerId);
   scrubTo(e); render();
 });
@@ -2994,6 +3057,222 @@ function scrubTo(e){
   updateHead();
   cancelAnimationFrame(scrubRaf); scrubRaf = requestAnimationFrame(() => showFrame(playT));
 }
+
+/* ---------- text overlays ---------- */
+const TEXT_FONT = '"Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",system-ui,sans-serif';
+const TEXT_COLORS = ["#FFFFFF", "#1F2430", "#F5BFCB", "#F7C9AB", "#F6DF9E", "#B9E0CB", "#BBD6F0", "#D2C6EE", "#E5484D", "#FFD43B", "#3E6696"];
+const textById = id => texts.find(t => t.id === id);
+function inkFor(hex){
+  const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? "#1F2430" : "#FFFFFF";
+}
+// Draws every text visible at time t onto a W×H canvas; returns hit boxes.
+function drawTexts(ctx, W, H, t){
+  const boxes = [];
+  for (const tx of texts){
+    if (t < tx.start || t >= tx.end || !tx.text.trim()) continue;
+    const fs = Math.max(6, tx.size / 100 * H), lh = fs * 1.25;
+    const lines = tx.text.split("\n");
+    ctx.save();
+    ctx.font = `700 ${fs}px ${TEXT_FONT}`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const w = Math.max(...lines.map(l => ctx.measureText(l).width)), h = lh * lines.length;
+    const cx = tx.x * W, cy = tx.y * H;
+    const padX = tx.style === "bg" ? fs * 0.45 : 0, padY = tx.style === "bg" ? fs * 0.22 : 0;
+    if (tx.style === "bg"){
+      const x = cx - w / 2 - padX, y = cy - h / 2 - padY, bw = w + padX * 2, bh = h + padY * 2, r = Math.min(fs * 0.3, bh / 2);
+      ctx.fillStyle = tx.color; ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, bw, bh, r); else ctx.rect(x, y, bw, bh);
+      ctx.fill();
+    }
+    const fill = tx.style === "bg" ? inkFor(tx.color) : tx.color;
+    lines.forEach((l, i) => {
+      const y = cy - h / 2 + lh * (i + 0.5);
+      if (tx.style === "outline"){
+        ctx.lineJoin = "round"; ctx.miterLimit = 2; ctx.lineWidth = fs * 0.18; ctx.strokeStyle = inkFor(tx.color);
+        ctx.strokeText(l, cx, y);
+      } else if (tx.style === "fill"){
+        ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = fs * 0.15; ctx.shadowOffsetY = fs * 0.04;
+      }
+      ctx.fillStyle = fill; ctx.fillText(l, cx, y);
+    });
+    ctx.restore();
+    const m = fs * 0.15;
+    boxes.push({ id: tx.id, x0: cx - w / 2 - padX - m, x1: cx + w / 2 + padX + m, y0: cy - h / 2 - padY - m, y1: cy + h / 2 + padY + m });
+  }
+  return boxes;
+}
+
+const ov = $("overlay"), octx = ov.getContext("2d");
+let ovBoxes = [], tdrag = null, bdrag = null, guide = { x: false, y: false };
+function layoutOverlay(){
+  ov.hidden = !segs.length;
+  if (!segs.length) return;
+  const scr = $("screen"), sw = scr.clientWidth, sh = scr.clientHeight;
+  const { w, h } = baseDims(), A = w / h;
+  let rw = sw, rh = sw / A; if (rh > sh){ rh = sh; rw = sh * A; }
+  ov.style.left = (sw - rw) / 2 + "px"; ov.style.top = (sh - rh) / 2 + "px";
+  ov.style.width = rw + "px"; ov.style.height = rh + "px";
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cw = Math.max(1, Math.round(rw * dpr)), ch = Math.max(1, Math.round(rh * dpr));
+  if (ov.width !== cw || ov.height !== ch){ ov.width = cw; ov.height = ch; }
+}
+function drawOverlay(){
+  if (ov.hidden) return;
+  octx.clearRect(0, 0, ov.width, ov.height);
+  ovBoxes = drawTexts(octx, ov.width, ov.height, playT);
+  const dpr = ov.width / Math.max(1, ov.clientWidth);
+  octx.save();
+  if (tdrag && (guide.x || guide.y)){
+    octx.strokeStyle = "rgba(255,255,255,.85)"; octx.lineWidth = 1.5 * dpr; octx.setLineDash([6 * dpr, 5 * dpr]);
+    octx.beginPath();
+    if (guide.x){ octx.moveTo(ov.width / 2, 0); octx.lineTo(ov.width / 2, ov.height); }
+    if (guide.y){ octx.moveTo(0, ov.height / 2); octx.lineTo(ov.width, ov.height / 2); }
+    octx.stroke();
+  }
+  const b = ovBoxes.find(x => x.id === selText);
+  if (b){
+    octx.setLineDash([6 * dpr, 4 * dpr]); octx.lineWidth = 2 * dpr;
+    octx.strokeStyle = "rgba(31,36,48,.7)"; octx.strokeRect(b.x0 + dpr, b.y0 + dpr, b.x1 - b.x0, b.y1 - b.y0);
+    octx.strokeStyle = "#FFFFFF"; octx.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+  }
+  octx.restore();
+}
+function ovPoint(e){ const r = ov.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * ov.width, y: (e.clientY - r.top) / r.height * ov.height }; }
+function hitText(p){ for (let i = ovBoxes.length - 1; i >= 0; i--){ const b = ovBoxes[i]; if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return b; } return null; }
+ov.addEventListener("pointerdown", e => {
+  if (!segs.length || e.button > 0) return;
+  const p = ovPoint(e), hit = hitText(p);
+  if (!hit){ if (selText != null){ selText = null; refreshText(); } return; }
+  e.preventDefault(); pause();
+  const tx = textById(hit.id); selText = tx.id;
+  tdrag = { tx, ox: p.x / ov.width - tx.x, oy: p.y / ov.height - tx.y, moved: false };
+  ov.setPointerCapture(e.pointerId);
+  refreshText();
+});
+ov.addEventListener("pointermove", e => {
+  const p = ovPoint(e);
+  if (!tdrag){ ov.style.cursor = hitText(p) ? "move" : "default"; return; }
+  if (!tdrag.moved){ snapshot(); tdrag.moved = true; }
+  let nx = Math.max(0, Math.min(1, p.x / ov.width - tdrag.ox)), ny = Math.max(0, Math.min(1, p.y / ov.height - tdrag.oy));
+  guide.x = Math.abs(nx - 0.5) < 0.015; guide.y = Math.abs(ny - 0.5) < 0.015;
+  if (guide.x) nx = 0.5; if (guide.y) ny = 0.5;
+  tdrag.tx.x = nx; tdrag.tx.y = ny;
+  drawOverlay();
+});
+["pointerup", "pointercancel"].forEach(ev => ov.addEventListener(ev, () => { if (tdrag){ tdrag = null; guide = { x: false, y: false }; refreshText(); } }));
+
+function renderTextTrack(){
+  const tt = $("ttrack"); tt.textContent = "";
+  for (const tx of texts){
+    const el = document.createElement("div");
+    el.className = "tbar" + (tx.id === selText ? " sel" : "");
+    el.dataset.id = tx.id;
+    el.style.left = (PAD + tx.start * pps) + "px";
+    el.style.width = Math.max(18, (tx.end - tx.start) * pps - 2) + "px";
+    const dot = document.createElement("i"); dot.className = "dot"; dot.style.background = tx.color;
+    const lab = document.createElement("span"); lab.className = "t"; lab.textContent = tx.text.replace(/\s*\n\s*/g, " ").trim() || "（空白文字）";
+    const hl = document.createElement("b"); hl.className = "h l";
+    const hr = document.createElement("b"); hr.className = "h r";
+    el.append(dot, lab, hl, hr);
+    tt.appendChild(el);
+  }
+}
+$("ttrack").addEventListener("pointerdown", e => {
+  const bar = e.target.closest(".tbar"); if (!bar || e.button > 0) return;
+  e.stopPropagation(); e.preventDefault(); pause();
+  const tx = textById(Number(bar.dataset.id)); if (!tx) return;
+  selText = tx.id;
+  const mode = e.target.classList.contains("l") ? "l" : e.target.classList.contains("r") ? "r" : "m";
+  bdrag = { tx, mode, x0: e.clientX, s0: tx.start, e0: tx.end, moved: false };
+  refreshText();
+});
+window.addEventListener("pointermove", e => {
+  if (!bdrag) return;
+  if (!bdrag.moved && Math.abs(e.clientX - bdrag.x0) < 3) return;
+  if (!bdrag.moved){ snapshot(); bdrag.moved = true; }
+  const dt = (e.clientX - bdrag.x0) / pps, tx = bdrag.tx, MIN = 0.2;
+  const maxT = Math.max(total, bdrag.e0);
+  if (bdrag.mode === "m"){ const len = bdrag.e0 - bdrag.s0; tx.start = Math.max(0, Math.min(maxT - len, bdrag.s0 + dt)); tx.end = tx.start + len; }
+  else if (bdrag.mode === "l") tx.start = Math.max(0, Math.min(bdrag.e0 - MIN, bdrag.s0 + dt));
+  else tx.end = Math.max(bdrag.s0 + MIN, Math.min(maxT, bdrag.e0 + dt));
+  renderTextTrack(); renderTextPanel(); drawOverlay();
+});
+["pointerup", "pointercancel"].forEach(ev => window.addEventListener(ev, () => {
+  if (!bdrag) return;
+  const tx = bdrag.tx, moved = bdrag.moved; bdrag = null;
+  if (!moved && (playT < tx.start || playT >= tx.end)){ playT = Math.min(Math.max(0, total - 0.001), tx.start + 0.001); showFrame(playT); }
+  render();
+}));
+
+function refreshText(){
+  renderTextTrack(); renderTextPanel(); drawOverlay();
+  $("undoBtn").disabled = !undoStack.length; $("redoBtn").disabled = !redoStack.length;
+}
+let lastTextStyle = { color: "#FFFFFF", style: "outline", size: 8 };
+function addText(){
+  if (!segs.length) return;
+  pause(); snapshot();
+  let st = playT; if (st > total - 0.5) st = Math.max(0, total - 3);
+  const en = Math.min(Math.max(total, st + 0.5), st + 3);
+  const tx = { id: nextId++, text: "輸入文字", start: st, end: en, x: 0.5, y: 0.82, ...lastTextStyle };
+  texts.push(tx); selText = tx.id;
+  if (playT < tx.start || playT >= tx.end){ playT = tx.start; showFrame(playT); }
+  render();
+  const ti = $("textInput"); ti.focus(); ti.select();
+}
+function deleteText(){
+  if (selText == null) return;
+  pause(); snapshot();
+  texts = texts.filter(t => t.id !== selText); selText = null;
+  render(); toast("已刪除文字");
+}
+function renderTextPanel(){
+  const tx = textById(selText);
+  $("textCard").hidden = !tx;
+  if (!tx) return;
+  if (document.activeElement !== $("textInput")) $("textInput").value = tx.text;
+  const c = tx.color.toUpperCase();
+  let preset = false;
+  [...$("swatches").querySelectorAll(".sw")].forEach(b => { const on = b.dataset.c === c; preset = preset || on; b.classList.toggle("on", on); });
+  $("customWrap").classList.toggle("on", !preset);
+  if (!preset){ $("customWrap").style.background = tx.color; $("customWrap").style.color = inkFor(tx.color); }
+  else { $("customWrap").style.background = ""; $("customWrap").style.color = ""; }
+  $("customColor").value = tx.color.toLowerCase();
+  [...$("styleChips").children].forEach(b => b.classList.toggle("on", b.dataset.st === tx.style));
+  $("textSize").value = tx.size; $("textSizeOut").textContent = tx.size;
+  $("textTime").innerHTML = `<b>${fmt(tx.start)}</b> → <b>${fmt(tx.end)}</b>，共 <b>${fmt(tx.end - tx.start)}</b>`;
+}
+function editText(fn, keepSnap){
+  const tx = textById(selText); if (!tx) return;
+  if (!keepSnap || !editSnapTaken){ snapshot(); editSnapTaken = !!keepSnap; }
+  fn(tx);
+  lastTextStyle = { color: tx.color, style: tx.style, size: tx.size };
+  refreshText();
+}
+let editSnapTaken = false;
+TEXT_COLORS.forEach(c => {
+  const b = document.createElement("button"); b.className = "sw"; b.dataset.c = c; b.style.background = c; b.title = c; b.setAttribute("aria-label", "顏色 " + c);
+  b.onclick = () => editText(tx => tx.color = c);
+  $("swatches").insertBefore(b, $("customWrap"));
+});
+$("customColor").addEventListener("input", e => editText(tx => tx.color = e.target.value.toUpperCase(), true));
+$("customColor").addEventListener("change", () => { editSnapTaken = false; });
+[...$("styleChips").children].forEach(b => b.onclick = () => editText(tx => tx.style = b.dataset.st));
+$("textSize").addEventListener("input", e => editText(tx => tx.size = Number(e.target.value), true));
+$("textSize").addEventListener("change", () => { editSnapTaken = false; });
+$("textInput").addEventListener("input", e => editText(tx => tx.text = e.target.value, true));
+$("textInput").addEventListener("blur", () => { editSnapTaken = false; });
+$("tStartBtn").onclick = () => editText(tx => {
+  if (playT >= tx.end - 0.2){ const d = tx.end - tx.start; tx.start = playT; tx.end = playT + d; } else tx.start = playT;
+});
+$("tEndBtn").onclick = () => {
+  const tx = textById(selText); if (!tx) return;
+  if (playT <= tx.start + 0.2){ toast("播放頭要在文字開始之後，才能設定結束時間"); return; }
+  editText(t => t.end = playT);
+};
+$("tDelBtn").onclick = deleteText;
+$("addTextBtn").onclick = addText;
 
 /* ---------- controls ---------- */
 SPEEDS.forEach(v => { const b = document.createElement("button"); b.className = "chip"; b.dataset.v = v; b.textContent = fmtSpeed(v); b.disabled = true;
@@ -3010,8 +3289,8 @@ $("playBtn").onclick = () => playing ? pause() : play();
 $("splitBtn").onclick = split; $("delLeftBtn").onclick = delLeft; $("delRightBtn").onclick = delRight; $("delBtn").onclick = delSel;
 $("moveLBtn").onclick = () => move(-1); $("moveRBtn").onclick = () => move(1);
 $("undoBtn").onclick = undo; $("redoBtn").onclick = redo;
-function undo(){ if (!undoStack.length) return; pause(); redoStack.push(JSON.stringify({segs, sel})); restore(undoStack.pop()); }
-function redo(){ if (!redoStack.length) return; pause(); undoStack.push(JSON.stringify({segs, sel})); restore(redoStack.pop()); }
+function undo(){ if (!undoStack.length) return; pause(); redoStack.push(state()); restore(undoStack.pop()); }
+function redo(){ if (!redoStack.length) return; pause(); undoStack.push(state()); restore(redoStack.pop()); }
 $("zoom").addEventListener("input", e => {
   const tl = $("tl"); const centerT = (tl.scrollLeft + tl.clientWidth/2 - PAD) / pps;
   pps = Number(e.target.value); render(); tl.scrollLeft = PAD + centerT * pps - tl.clientWidth/2;
@@ -3027,7 +3306,7 @@ document.addEventListener("keydown", e => {
   if (!$("convBg").hidden) return;
   if (!$("sheetBg").hidden){ if (e.key === "Escape" && !exporting) closeSheet(); return; }
   const tag = e.target.tagName;
-  if (tag === "INPUT" && e.target.type !== "range") return;
+  if ((tag === "INPUT" && e.target.type !== "range") || tag === "TEXTAREA") return;
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === "z"){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === "y"){ e.preventDefault(); redo(); return; }
@@ -3036,7 +3315,9 @@ document.addEventListener("keydown", e => {
   else if (k === "s"){ e.preventDefault(); split(); }
   else if (k === "q"){ e.preventDefault(); delLeft(); }
   else if (k === "w"){ e.preventDefault(); delRight(); }
-  else if (e.key === "Delete" || e.key === "Backspace"){ e.preventDefault(); delSel(); }
+  else if (k === "t"){ e.preventDefault(); addText(); }
+  else if (e.key === "Escape" && selText != null){ selText = null; refreshText(); }
+  else if (e.key === "Delete" || e.key === "Backspace"){ e.preventDefault(); selText != null ? deleteText() : delSel(); }
   else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && tag !== "INPUT"){
     e.preventDefault(); pause();
     const d = (e.shiftKey ? 1 : 1/FPS) * (e.key === "ArrowLeft" ? -1 : 1);
@@ -3267,6 +3548,7 @@ async function runExport(){
       await once(v, "loadeddata", 10000);
       vids[s.src] = v;
     }
+    try { await document.fonts.ready; } catch(e){}
     const N = Math.max(1, Math.round(total * FPS));
     const base = audio ? 0.12 : 0;
     for (let k = 0; k < N; k++){
@@ -3280,6 +3562,7 @@ async function runExport(){
       const sc = Math.min(W / v.videoWidth, H / v.videoHeight);
       const dw = v.videoWidth * sc, dh = v.videoHeight * sc;
       ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      drawTexts(ctx, W, H, t);
       const frame = new VideoFrame(canvas, { timestamp: Math.round(k * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
       venc.encode(frame, { keyFrame: k % (FPS * 2) === 0 });
       frame.close();
