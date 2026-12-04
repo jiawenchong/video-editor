@@ -79,7 +79,7 @@ button,input,select{font:inherit;color:inherit}
 .viewer{display:flex;flex-direction:column;gap:10px;min-width:0}
 .screen{position:relative;width:100%;aspect-ratio:16/9;max-height:56vh;background:var(--screen);border-radius:20px;overflow:hidden;
   display:grid;place-items:center;box-shadow:0 10px 30px var(--shadow)}
-.screen video{width:100%;height:100%;object-fit:contain;display:block}
+.screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .drop{position:absolute;inset:14px;border:2px dashed var(--blue);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:12px;text-align:center;padding:18px;background:var(--bg);color:var(--ink)}
 .drop.over{background:var(--surface-2)}
@@ -146,6 +146,8 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
 .seg.sel{outline:2.5px solid var(--ink);outline-offset:2px;z-index:2}
 .empty-track{position:absolute;inset:34px 16px 12px;border:2px dashed var(--line);border-radius:12px;display:grid;place-items:center;color:var(--ink-soft);font-size:13px;text-align:center;padding:8px}
 .ttrack{position:absolute;left:0;right:0;top:114px;height:32px}
+.tbar.img{border-color:var(--mint)}
+.tbar .thumb{height:22px;width:auto;max-width:40px;border-radius:4px;flex:none;object-fit:cover}
 .tbar{position:absolute;top:0;height:32px;border-radius:10px;background:var(--surface);border:2px solid var(--lav);display:flex;align-items:center;gap:6px;padding:0 10px;overflow:hidden;cursor:grab;font-size:12px;white-space:nowrap;touch-action:none}
 .tbar .dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 1.5px var(--line)}
 .tbar .t{overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -156,6 +158,13 @@ kbd{font-family:var(--f-mono);font-size:12px;background:var(--surface-2);border:
 .tool.txt{background:var(--lav);color:var(--on-mac)}
 .tool.txt:hover{filter:brightness(1.04);background:var(--lav)}
 .tool.txt[disabled]{background:transparent;color:inherit}
+.tool.img{background:var(--mint);color:var(--on-mac)}
+.tool.img:hover{filter:brightness(1.04);background:var(--mint)}
+.tool.img[disabled]{background:transparent;color:inherit}
+.props{display:flex;flex-direction:column;gap:12px}
+.img-info{display:flex;align-items:center;gap:10px;min-width:0}
+.img-info img{width:56px;height:56px;object-fit:contain;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);flex:none}
+.img-info span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--ink-soft)}
 textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:58px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 10px;font-size:15px;line-height:1.45}
 .swatches{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
 .sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;flex:none}
@@ -236,7 +245,8 @@ textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:58px;b
       <label class="btn" for="fileIn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>加入影片
       </label>
-      <input type="file" id="fileIn" accept="video/*,.avi" multiple hidden>
+      <input type="file" id="fileIn" accept="video/*,.avi,image/*" multiple hidden>
+      <input type="file" id="imgIn" accept="image/*" multiple hidden>
       <button class="btn primary" id="exportOpen" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>匯出影片
       </button>
@@ -251,7 +261,7 @@ textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:58px;b
         <div class="drop" id="drop">
           <div class="dots"><i style="background:var(--pink)"></i><i style="background:var(--butter)"></i><i style="background:var(--mint)"></i><i style="background:var(--lav)"></i><i style="background:var(--sky)"></i></div>
           <h2>把影片拖進來開始剪</h2>
-          <p>支援 MP4、MOV、WebM、AVI。可以一次加入好幾支，會依序接在一起。</p>
+          <p>支援 MP4、MOV、WebM、AVI。可以一次加入好幾支，會依序接在一起。加入影片後也可以放圖片和文字。</p>
           <div class="row">
             <label class="btn primary" for="fileIn">選擇影片</label>
             <button class="btn pink" id="demoBtn">試用示範影片</button>
@@ -271,7 +281,31 @@ textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:58px;b
 
     <aside class="panel">
       <div class="card" id="textCard" hidden>
-        <h2>文字</h2>
+        <h2 id="layerTitle">文字</h2>
+        <div class="props" id="imgProps" hidden>
+          <div class="img-info"><img id="imgThumb" alt=""><span id="imgName"></span></div>
+          <h3>大小</h3>
+          <div class="speed-row">
+            <input type="range" id="imgSize" min="3" max="200" step="1" value="40" aria-label="圖片大小">
+            <output id="imgSizeOut">40%</output>
+          </div>
+          <h3>透明度</h3>
+          <div class="speed-row">
+            <input type="range" id="imgOpacity" min="5" max="100" step="1" value="100" aria-label="圖片透明度">
+            <output id="imgOpacityOut">100%</output>
+          </div>
+          <h3>圓角</h3>
+          <div class="speed-row">
+            <input type="range" id="imgRadius" min="0" max="50" step="1" value="0" aria-label="圖片圓角">
+            <output id="imgRadiusOut">0</output>
+          </div>
+          <div class="row2">
+            <button class="btn sm" id="imgCenter">移到正中間</button>
+            <button class="btn sm" id="imgCover">填滿畫面</button>
+            <button class="btn sm" id="imgReplace">換一張圖</button>
+          </div>
+        </div>
+        <div class="props" id="textProps">
         <textarea id="textInput" rows="2" aria-label="文字內容" placeholder="在這裡輸入文字，按 Enter 可以換行"></textarea>
         <h3>顏色</h3>
         <div class="swatches" id="swatches">
@@ -285,14 +319,21 @@ textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:58px;b
         </div>
         <h3>大小</h3>
         <div class="speed-row">
-          <input type="range" id="textSize" min="3" max="20" step="0.5" value="8" aria-label="文字大小">
+          <input type="range" id="textSize" min="3" max="30" step="0.5" value="8" aria-label="文字大小">
           <output id="textSizeOut">8</output>
+        </div>
         </div>
         <h3>出現時間</h3>
         <p class="clip-info" id="textTime"></p>
         <div class="row2">
           <button class="btn sm" id="tStartBtn">從播放頭開始</button>
           <button class="btn sm" id="tEndBtn">到播放頭結束</button>
+          <button class="btn sm" id="tAllBtn">整部影片都顯示</button>
+        </div>
+        <h3>圖層順序</h3>
+        <div class="row2">
+          <button class="btn sm" id="toTopBtn">移到最上層</button>
+          <button class="btn sm" id="toBottomBtn">移到最下層</button>
         </div>
         <button class="btn danger" id="tDelBtn">刪除這段文字</button>
       </div>
@@ -316,6 +357,7 @@ textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:58px;b
           <dt><kbd>Q</kbd></dt><dd>刪掉播放頭左邊（剪頭）</dd>
           <dt><kbd>W</kbd></dt><dd>刪掉播放頭右邊（剪尾）</dd>
           <dt><kbd>T</kbd></dt><dd>在播放頭加文字</dd>
+          <dt><kbd>Ctrl</kbd> <kbd>V</kbd></dt><dd>貼上截圖，變成圖片圖層</dd>
           <dt><kbd>Delete</kbd></dt><dd>刪除選取的片段或文字</dd>
           <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>復原，加 Shift 重做</dd>
           <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>移動一格畫面，加 Shift 移 1 秒</dd>
@@ -335,6 +377,7 @@ textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:58px;b
       <button class="tool" id="delBtn" title="刪除片段 (Delete)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg><span class="lbl">刪除片段</span></button>
       <span class="sep"></span>
       <button class="tool txt" id="addTextBtn" title="加文字 (T)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4.5h14V6M12 4.5v15M9 19.5h6"/></svg><span class="lbl">加文字</span></button>
+      <button class="tool img" id="addImgBtn" title="加圖片（也可以直接 Ctrl+V 貼上截圖）" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 16-4.5-4.5-8 8"/></svg><span class="lbl">加圖片</span></button>
       <span class="sep"></span>
       <button class="tool" id="moveLBtn" title="片段往前移" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span class="lbl">往前</span></button>
       <button class="tool" id="moveRBtn" title="片段往後移" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg><span class="lbl">往後</span></button>
@@ -345,7 +388,7 @@ textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:58px;b
         <div class="ruler" id="ruler"></div>
         <div class="track" id="track"></div>
         <div class="ttrack" id="ttrack"></div>
-        <div class="empty-track" id="emptyTrack">加入影片後，片段會排在這裡，文字會排在下面一行。點時間軸可以移動播放頭。</div>
+        <div class="empty-track" id="emptyTrack">加入影片後，片段會排在這裡，文字和圖片會排在下面。點時間軸可以移動播放頭。</div>
         <div class="playhead" id="playhead" hidden></div>
       </div>
     </div>
@@ -2364,10 +2407,10 @@ function locate(t){
     if (t < starts[i] + d || i === segs.length - 1) return { i, seg: segs[i], local: Math.max(0, Math.min(t - starts[i], d)), d };
   }
 }
-let texts = [], selText = null;
-const state = () => JSON.stringify({segs, sel, texts, selText});
+let layers = [], selLayer = null;
+const state = () => JSON.stringify({segs, sel, layers, selLayer});
 function snapshot(){ undoStack.push(state()); if (undoStack.length > 100) undoStack.shift(); redoStack = []; }
-function restore(json){ const o = JSON.parse(json); segs = o.segs; sel = o.sel; texts = o.texts || []; selText = o.selText ?? null; afterEdit(); }
+function restore(json){ const o = JSON.parse(json); segs = o.segs; sel = o.sel; layers = o.layers || []; selLayer = o.selLayer ?? null; afterEdit(); }
 
 /* ---------- AVI import: read the AVI in JS, decode, re-encode to MP4 ---------- */
 const DHT_B64 = "/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6";
@@ -2733,8 +2776,14 @@ $("convCancel").onclick = () => { convCancelled = true; $("convText").textConten
 
 /* ---------- sources ---------- */
 async function addFiles(files){
-  const list = [...files].filter(f => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name));
-  if (!list.length){ toast("請選擇影片檔"); return; }
+  const isImg = f => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(f.name);
+  const imgs = [...files].filter(isImg);
+  const list = [...files].filter(f => !isImg(f) && (f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name)));
+  if (!list.length){
+    if (imgs.length){ segs.length ? addImages(imgs) : toast("請先加入影片，再把圖片放上去"); }
+    else toast("請選擇影片或圖片檔");
+    return;
+  }
   pause();
   let added = 0;
   for (let file of list){
@@ -2760,6 +2809,7 @@ async function addFiles(files){
     added++;
     makeThumbs(src);
   }
+  if (imgs.length) setTimeout(() => segs.length && addImages(imgs), 0);
   if (added){
     if (!fitDone){ relayout(); fitZoom(); fitDone = true; }
     afterEdit();
@@ -2866,7 +2916,7 @@ function setPlayIcon(){ $("icoPlay").hidden = playing; $("icoPause").hidden = !p
 /* ---------- editing ---------- */
 function afterEdit(){
   relayout();
-  if (selText != null && !texts.some(t => t.id === selText)) selText = null;
+  if (selLayer != null && !layers.some(t => t.id === selLayer)) selLayer = null;
   if (sel != null && !segs.some(s => s.id === sel)) sel = null;
   playT = Math.min(playT, Math.max(0, total - 0.001));
   render();
@@ -2947,13 +2997,13 @@ function render(){
   $("tcTotal").textContent = fmt(total);
   $("clipCount").textContent = has ? `${segs.length} 個片段` : (sources.length ? "所有片段都刪掉了，可以復原或加入影片" : "尚未加入影片");
   ["playBtn","splitBtn","delLeftBtn","delRightBtn"].forEach(id => $(id).disabled = !has);
-  $("exportOpen").disabled = !has; $("addTextBtn").disabled = !has;
+  $("exportOpen").disabled = !has; $("addTextBtn").disabled = !has; $("addImgBtn").disabled = !has;
   $("undoBtn").disabled = !undoStack.length; $("redoBtn").disabled = !redoStack.length;
   const si = segs.findIndex(s => s.id === sel);
   $("delBtn").disabled = si < 0; $("moveLBtn").disabled = si <= 0; $("moveRBtn").disabled = si < 0 || si >= segs.length - 1;
 
   const inner = $("tlInner"), tlW = $("tl").clientWidth;
-  const span = Math.max(total, ...texts.map(t => t.end));
+  const span = Math.max(total, ...layers.map(t => t.end));
   const width = Math.max(tlW, span * pps + PAD*2 + 40);
   inner.style.width = width + "px";
 
@@ -2993,9 +3043,9 @@ function render(){
     if (s.speed !== 1 && w > 40){ const sp = document.createElement("span"); sp.className = "tag spd"; sp.textContent = fmtSpeed(s.speed); el.appendChild(sp); }
     track.appendChild(el);
   });
-  renderTextTrack();
+  renderLayerTrack();
   renderPanel();
-  renderTextPanel();
+  renderLayerPanel();
   layoutOverlay();
   updateHead();
 }
@@ -3045,7 +3095,7 @@ $("tlInner").addEventListener("pointerdown", e => {
   if (!segs.length || e.button > 0 || e.target.closest(".tbar")) return;
   pause();
   const segEl = e.target.closest(".seg");
-  if (segEl){ sel = Number(segEl.dataset.id); selText = null; }
+  if (segEl){ sel = Number(segEl.dataset.id); selLayer = null; }
   scrubbing = true; $("tlInner").setPointerCapture(e.pointerId);
   scrubTo(e); render();
 });
@@ -3058,51 +3108,66 @@ function scrubTo(e){
   cancelAnimationFrame(scrubRaf); scrubRaf = requestAnimationFrame(() => showFrame(playT));
 }
 
-/* ---------- text overlays ---------- */
+/* ---------- overlay layers: text + images ---------- */
 const TEXT_FONT = '"Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",system-ui,sans-serif';
 const TEXT_COLORS = ["#FFFFFF", "#1F2430", "#F5BFCB", "#F7C9AB", "#F6DF9E", "#B9E0CB", "#BBD6F0", "#D2C6EE", "#E5484D", "#FFD43B", "#3E6696"];
-const textById = id => texts.find(t => t.id === id);
+const imgAssets = new Map();   // asset id -> {img, url, name, w, h}
+const layerById = id => layers.find(t => t.id === id);
+const isImgLayer = L => L && L.kind === "image";
 function inkFor(hex){
   const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? "#1F2430" : "#FFFFFF";
 }
-// Draws every text visible at time t onto a W×H canvas; returns hit boxes.
-function drawTexts(ctx, W, H, t){
+function rrect(ctx, x, y, w, h, r){ ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+// Draws every layer visible at time t onto a W×H canvas, bottom to top; returns hit boxes.
+function drawLayers(ctx, W, H, t){
   const boxes = [];
-  for (const tx of texts){
-    if (t < tx.start || t >= tx.end || !tx.text.trim()) continue;
-    const fs = Math.max(6, tx.size / 100 * H), lh = fs * 1.25;
-    const lines = tx.text.split("\n");
+  for (const L of layers){
+    if (t < L.start || t >= L.end) continue;
+    if (isImgLayer(L)){
+      const a = imgAssets.get(L.asset); if (!a) continue;
+      const w = L.w * W, h = w * a.h / a.w, x = L.x * W - w / 2, y = L.y * H - h / 2;
+      ctx.save();
+      ctx.globalAlpha = L.opacity;
+      if (L.radius > 0){ rrect(ctx, x, y, w, h, Math.min(w, h) / 2 * L.radius / 50); ctx.clip(); }
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(a.img, x, y, w, h);
+      ctx.restore();
+      boxes.push({ id: L.id, x0: x, y0: y, x1: x + w, y1: y + h });
+      continue;
+    }
+    if (!L.text.trim()) continue;
+    const fs = Math.max(6, L.size / 100 * H), lh = fs * 1.25;
+    const lines = L.text.split("\n");
     ctx.save();
     ctx.font = `700 ${fs}px ${TEXT_FONT}`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     const w = Math.max(...lines.map(l => ctx.measureText(l).width)), h = lh * lines.length;
-    const cx = tx.x * W, cy = tx.y * H;
-    const padX = tx.style === "bg" ? fs * 0.45 : 0, padY = tx.style === "bg" ? fs * 0.22 : 0;
-    if (tx.style === "bg"){
-      const x = cx - w / 2 - padX, y = cy - h / 2 - padY, bw = w + padX * 2, bh = h + padY * 2, r = Math.min(fs * 0.3, bh / 2);
-      ctx.fillStyle = tx.color; ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(x, y, bw, bh, r); else ctx.rect(x, y, bw, bh);
-      ctx.fill();
+    const cx = L.x * W, cy = L.y * H;
+    const padX = L.style === "bg" ? fs * 0.45 : 0, padY = L.style === "bg" ? fs * 0.22 : 0;
+    if (L.style === "bg"){
+      const bh = h + padY * 2;
+      ctx.fillStyle = L.color; rrect(ctx, cx - w / 2 - padX, cy - h / 2 - padY, w + padX * 2, bh, Math.min(fs * 0.3, bh / 2)); ctx.fill();
     }
-    const fill = tx.style === "bg" ? inkFor(tx.color) : tx.color;
+    const fill = L.style === "bg" ? inkFor(L.color) : L.color;
     lines.forEach((l, i) => {
       const y = cy - h / 2 + lh * (i + 0.5);
-      if (tx.style === "outline"){
-        ctx.lineJoin = "round"; ctx.miterLimit = 2; ctx.lineWidth = fs * 0.18; ctx.strokeStyle = inkFor(tx.color);
+      if (L.style === "outline"){
+        ctx.lineJoin = "round"; ctx.miterLimit = 2; ctx.lineWidth = fs * 0.18; ctx.strokeStyle = inkFor(L.color);
         ctx.strokeText(l, cx, y);
-      } else if (tx.style === "fill"){
+      } else if (L.style === "fill"){
         ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = fs * 0.15; ctx.shadowOffsetY = fs * 0.04;
       }
       ctx.fillStyle = fill; ctx.fillText(l, cx, y);
     });
     ctx.restore();
     const m = fs * 0.15;
-    boxes.push({ id: tx.id, x0: cx - w / 2 - padX - m, x1: cx + w / 2 + padX + m, y0: cy - h / 2 - padY - m, y1: cy + h / 2 + padY + m });
+    boxes.push({ id: L.id, x0: cx - w / 2 - padX - m, x1: cx + w / 2 + padX + m, y0: cy - h / 2 - padY - m, y1: cy + h / 2 + padY + m });
   }
   return boxes;
 }
 
+/* preview overlay: same drawing as the export, plus selection box and resize handles */
 const ov = $("overlay"), octx = ov.getContext("2d");
 let ovBoxes = [], tdrag = null, bdrag = null, guide = { x: false, y: false };
 function layoutOverlay(){
@@ -3117,161 +3182,312 @@ function layoutOverlay(){
   const cw = Math.max(1, Math.round(rw * dpr)), ch = Math.max(1, Math.round(rh * dpr));
   if (ov.width !== cw || ov.height !== ch){ ov.width = cw; ov.height = ch; }
 }
+const ovDpr = () => ov.width / Math.max(1, ov.clientWidth);
+function corners(b){ return [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]]; }
 function drawOverlay(){
   if (ov.hidden) return;
   octx.clearRect(0, 0, ov.width, ov.height);
-  ovBoxes = drawTexts(octx, ov.width, ov.height, playT);
-  const dpr = ov.width / Math.max(1, ov.clientWidth);
+  ovBoxes = drawLayers(octx, ov.width, ov.height, playT);
+  const dpr = ovDpr();
   octx.save();
-  if (tdrag && (guide.x || guide.y)){
+  if (tdrag && tdrag.mode === "move" && (guide.x || guide.y)){
     octx.strokeStyle = "rgba(255,255,255,.85)"; octx.lineWidth = 1.5 * dpr; octx.setLineDash([6 * dpr, 5 * dpr]);
     octx.beginPath();
     if (guide.x){ octx.moveTo(ov.width / 2, 0); octx.lineTo(ov.width / 2, ov.height); }
     if (guide.y){ octx.moveTo(0, ov.height / 2); octx.lineTo(ov.width, ov.height / 2); }
     octx.stroke();
   }
-  const b = ovBoxes.find(x => x.id === selText);
+  const b = ovBoxes.find(x => x.id === selLayer);
   if (b){
     octx.setLineDash([6 * dpr, 4 * dpr]); octx.lineWidth = 2 * dpr;
     octx.strokeStyle = "rgba(31,36,48,.7)"; octx.strokeRect(b.x0 + dpr, b.y0 + dpr, b.x1 - b.x0, b.y1 - b.y0);
     octx.strokeStyle = "#FFFFFF"; octx.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    octx.setLineDash([]);
+    for (const [cx, cy] of corners(b)){
+      octx.beginPath(); octx.arc(cx, cy, 6.5 * dpr, 0, Math.PI * 2);
+      octx.fillStyle = "#FFFFFF"; octx.fill(); octx.lineWidth = 2 * dpr; octx.strokeStyle = "#3E6696"; octx.stroke();
+    }
   }
   octx.restore();
 }
 function ovPoint(e){ const r = ov.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * ov.width, y: (e.clientY - r.top) / r.height * ov.height }; }
-function hitText(p){ for (let i = ovBoxes.length - 1; i >= 0; i--){ const b = ovBoxes[i]; if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return b; } return null; }
+function hitLayer(p){ for (let i = ovBoxes.length - 1; i >= 0; i--){ const b = ovBoxes[i]; if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return b; } return null; }
+function hitHandle(p){
+  const b = ovBoxes.find(x => x.id === selLayer); if (!b) return null;
+  const r = 12 * ovDpr();
+  const i = corners(b).findIndex(([cx, cy]) => Math.hypot(p.x - cx, p.y - cy) <= r);
+  return i < 0 ? null : { b, i };
+}
+const sizeOf = L => isImgLayer(L) ? L.w : L.size;
+function setSize(L, v){ if (isImgLayer(L)) L.w = Math.max(0.02, Math.min(3, v)); else L.size = Math.max(2, Math.min(30, Math.round(v * 10) / 10)); }
 ov.addEventListener("pointerdown", e => {
   if (!segs.length || e.button > 0) return;
-  const p = ovPoint(e), hit = hitText(p);
-  if (!hit){ if (selText != null){ selText = null; refreshText(); } return; }
+  const p = ovPoint(e), hh = hitHandle(p);
+  if (hh){
+    e.preventDefault(); pause();
+    const L = layerById(selLayer), cx = (hh.b.x0 + hh.b.x1) / 2, cy = (hh.b.y0 + hh.b.y1) / 2;
+    tdrag = { L, mode: "resize", cx, cy, d0: Math.max(4, Math.hypot(p.x - cx, p.y - cy)), base: sizeOf(L), moved: false };
+    ov.setPointerCapture(e.pointerId); return;
+  }
+  const hit = hitLayer(p);
+  if (!hit){ if (selLayer != null){ selLayer = null; refreshLayers(); } return; }
   e.preventDefault(); pause();
-  const tx = textById(hit.id); selText = tx.id;
-  tdrag = { tx, ox: p.x / ov.width - tx.x, oy: p.y / ov.height - tx.y, moved: false };
+  const L = layerById(hit.id); selLayer = L.id;
+  tdrag = { L, mode: "move", ox: p.x / ov.width - L.x, oy: p.y / ov.height - L.y, moved: false };
   ov.setPointerCapture(e.pointerId);
-  refreshText();
+  refreshLayers();
 });
 ov.addEventListener("pointermove", e => {
   const p = ovPoint(e);
-  if (!tdrag){ ov.style.cursor = hitText(p) ? "move" : "default"; return; }
+  if (!tdrag){
+    const hh = hitHandle(p);
+    ov.style.cursor = hh ? (hh.i === 0 || hh.i === 3 ? "nwse-resize" : "nesw-resize") : hitLayer(p) ? "move" : "default";
+    return;
+  }
   if (!tdrag.moved){ snapshot(); tdrag.moved = true; }
-  let nx = Math.max(0, Math.min(1, p.x / ov.width - tdrag.ox)), ny = Math.max(0, Math.min(1, p.y / ov.height - tdrag.oy));
-  guide.x = Math.abs(nx - 0.5) < 0.015; guide.y = Math.abs(ny - 0.5) < 0.015;
-  if (guide.x) nx = 0.5; if (guide.y) ny = 0.5;
-  tdrag.tx.x = nx; tdrag.tx.y = ny;
+  const L = tdrag.L;
+  if (tdrag.mode === "resize"){
+    setSize(L, tdrag.base * Math.hypot(p.x - tdrag.cx, p.y - tdrag.cy) / tdrag.d0);
+    renderLayerPanel();
+  } else {
+    let nx = Math.max(0, Math.min(1, p.x / ov.width - tdrag.ox)), ny = Math.max(0, Math.min(1, p.y / ov.height - tdrag.oy));
+    guide.x = Math.abs(nx - 0.5) < 0.015; guide.y = Math.abs(ny - 0.5) < 0.015;
+    if (guide.x) nx = 0.5; if (guide.y) ny = 0.5;
+    L.x = nx; L.y = ny;
+  }
   drawOverlay();
 });
-["pointerup", "pointercancel"].forEach(ev => ov.addEventListener(ev, () => { if (tdrag){ tdrag = null; guide = { x: false, y: false }; refreshText(); } }));
+["pointerup", "pointercancel"].forEach(ev => ov.addEventListener(ev, () => { if (tdrag){ tdrag = null; guide = { x: false, y: false }; refreshLayers(); } }));
+let wheelSnapAt = 0;
+ov.addEventListener("wheel", e => {
+  const L = layerById(selLayer); if (!L) return;
+  const b = ovBoxes.find(x => x.id === L.id); if (!b || !hitLayer(ovPoint(e))) return;
+  e.preventDefault();
+  if (performance.now() - wheelSnapAt > 700) snapshot();
+  wheelSnapAt = performance.now();
+  setSize(L, sizeOf(L) * (e.deltaY < 0 ? 1.06 : 1 / 1.06));
+  refreshLayers();
+}, { passive: false });
 
-function renderTextTrack(){
+/* timeline: layers stack into lanes so overlapping items never cover each other */
+const LANE = 36;
+function renderLayerTrack(){
   const tt = $("ttrack"); tt.textContent = "";
-  for (const tx of texts){
+  const laneEnd = [], laneOf = new Map();
+  [...layers].sort((a, b) => a.start - b.start || a.id - b.id).forEach(L => {
+    let k = laneEnd.findIndex(e => e <= L.start + 1e-6);
+    if (k < 0){ k = laneEnd.length; laneEnd.push(0); }
+    laneEnd[k] = L.end; laneOf.set(L.id, k);
+  });
+  const lanes = Math.max(1, laneEnd.length);
+  tt.style.height = lanes * LANE + "px";
+  $("tlInner").style.height = (114 + lanes * LANE + 6) + "px";
+  for (const L of layers){
     const el = document.createElement("div");
-    el.className = "tbar" + (tx.id === selText ? " sel" : "");
-    el.dataset.id = tx.id;
-    el.style.left = (PAD + tx.start * pps) + "px";
-    el.style.width = Math.max(18, (tx.end - tx.start) * pps - 2) + "px";
-    const dot = document.createElement("i"); dot.className = "dot"; dot.style.background = tx.color;
-    const lab = document.createElement("span"); lab.className = "t"; lab.textContent = tx.text.replace(/\s*\n\s*/g, " ").trim() || "（空白文字）";
+    el.className = "tbar" + (isImgLayer(L) ? " img" : "") + (L.id === selLayer ? " sel" : "");
+    el.dataset.id = L.id;
+    el.style.top = laneOf.get(L.id) * LANE + "px";
+    el.style.left = (PAD + L.start * pps) + "px";
+    el.style.width = Math.max(18, (L.end - L.start) * pps - 2) + "px";
+    const lab = document.createElement("span"); lab.className = "t";
+    if (isImgLayer(L)){
+      const a = imgAssets.get(L.asset);
+      const im = document.createElement("img"); im.className = "thumb"; im.alt = ""; if (a) im.src = a.url;
+      el.appendChild(im); lab.textContent = a ? a.name : "圖片";
+    } else {
+      const dot = document.createElement("i"); dot.className = "dot"; dot.style.background = L.color;
+      el.appendChild(dot); lab.textContent = L.text.replace(/\s*\n\s*/g, " ").trim() || "（空白文字）";
+    }
     const hl = document.createElement("b"); hl.className = "h l";
     const hr = document.createElement("b"); hr.className = "h r";
-    el.append(dot, lab, hl, hr);
+    el.append(lab, hl, hr);
     tt.appendChild(el);
   }
 }
 $("ttrack").addEventListener("pointerdown", e => {
   const bar = e.target.closest(".tbar"); if (!bar || e.button > 0) return;
   e.stopPropagation(); e.preventDefault(); pause();
-  const tx = textById(Number(bar.dataset.id)); if (!tx) return;
-  selText = tx.id;
+  const L = layerById(Number(bar.dataset.id)); if (!L) return;
+  selLayer = L.id;
   const mode = e.target.classList.contains("l") ? "l" : e.target.classList.contains("r") ? "r" : "m";
-  bdrag = { tx, mode, x0: e.clientX, s0: tx.start, e0: tx.end, moved: false };
-  refreshText();
+  bdrag = { L, mode, x0: e.clientX, s0: L.start, e0: L.end, moved: false };
+  refreshLayers();
 });
 window.addEventListener("pointermove", e => {
   if (!bdrag) return;
   if (!bdrag.moved && Math.abs(e.clientX - bdrag.x0) < 3) return;
   if (!bdrag.moved){ snapshot(); bdrag.moved = true; }
-  const dt = (e.clientX - bdrag.x0) / pps, tx = bdrag.tx, MIN = 0.2;
+  const dt = (e.clientX - bdrag.x0) / pps, L = bdrag.L, MIN = 0.2;
   const maxT = Math.max(total, bdrag.e0);
-  if (bdrag.mode === "m"){ const len = bdrag.e0 - bdrag.s0; tx.start = Math.max(0, Math.min(maxT - len, bdrag.s0 + dt)); tx.end = tx.start + len; }
-  else if (bdrag.mode === "l") tx.start = Math.max(0, Math.min(bdrag.e0 - MIN, bdrag.s0 + dt));
-  else tx.end = Math.max(bdrag.s0 + MIN, Math.min(maxT, bdrag.e0 + dt));
-  renderTextTrack(); renderTextPanel(); drawOverlay();
+  if (bdrag.mode === "m"){ const len = bdrag.e0 - bdrag.s0; L.start = Math.max(0, Math.min(maxT - len, bdrag.s0 + dt)); L.end = L.start + len; }
+  else if (bdrag.mode === "l") L.start = Math.max(0, Math.min(bdrag.e0 - MIN, bdrag.s0 + dt));
+  else L.end = Math.max(bdrag.s0 + MIN, Math.min(maxT, bdrag.e0 + dt));
+  renderLayerTrack(); renderLayerPanel(); drawOverlay();
 });
 ["pointerup", "pointercancel"].forEach(ev => window.addEventListener(ev, () => {
   if (!bdrag) return;
-  const tx = bdrag.tx, moved = bdrag.moved; bdrag = null;
-  if (!moved && (playT < tx.start || playT >= tx.end)){ playT = Math.min(Math.max(0, total - 0.001), tx.start + 0.001); showFrame(playT); }
+  const L = bdrag.L, moved = bdrag.moved; bdrag = null;
+  if (!moved && (playT < L.start || playT >= L.end)){ playT = Math.min(Math.max(0, total - 0.001), L.start + 0.001); showFrame(playT); }
   render();
 }));
 
-function refreshText(){
-  renderTextTrack(); renderTextPanel(); drawOverlay();
+function refreshLayers(){
+  renderLayerTrack(); renderLayerPanel(); drawOverlay();
   $("undoBtn").disabled = !undoStack.length; $("redoBtn").disabled = !redoStack.length;
+}
+function newSpan(len){
+  let st = playT; if (st > total - 0.5) st = Math.max(0, total - len);
+  return { start: st, end: Math.min(Math.max(total, st + 0.5), st + len) };
 }
 let lastTextStyle = { color: "#FFFFFF", style: "outline", size: 8 };
 function addText(){
   if (!segs.length) return;
   pause(); snapshot();
-  let st = playT; if (st > total - 0.5) st = Math.max(0, total - 3);
-  const en = Math.min(Math.max(total, st + 0.5), st + 3);
-  const tx = { id: nextId++, text: "輸入文字", start: st, end: en, x: 0.5, y: 0.82, ...lastTextStyle };
-  texts.push(tx); selText = tx.id;
-  if (playT < tx.start || playT >= tx.end){ playT = tx.start; showFrame(playT); }
+  const L = { id: nextId++, kind: "text", text: "輸入文字", ...newSpan(3), x: 0.5, y: 0.82, ...lastTextStyle };
+  layers.push(L); selLayer = L.id;
+  if (playT < L.start || playT >= L.end){ playT = L.start; showFrame(playT); }
   render();
   const ti = $("textInput"); ti.focus(); ti.select();
 }
-function deleteText(){
-  if (selText == null) return;
-  pause(); snapshot();
-  texts = texts.filter(t => t.id !== selText); selText = null;
-  render(); toast("已刪除文字");
+
+/* images */
+async function loadAsset(file){
+  const url = URL.createObjectURL(file);
+  const img = new Image(); img.src = url;
+  try { await img.decode(); } catch(e){ URL.revokeObjectURL(url); throw new Error(`「${file.name || "圖片"}」打不開，請換 PNG 或 JPG`); }
+  const w = img.naturalWidth || 512, h = img.naturalHeight || 512;
+  const id = nextId++;
+  imgAssets.set(id, { img, url, name: file.name || "貼上的圖片", w, h });
+  return id;
 }
-function renderTextPanel(){
-  const tx = textById(selText);
-  $("textCard").hidden = !tx;
-  if (!tx) return;
-  if (document.activeElement !== $("textInput")) $("textInput").value = tx.text;
-  const c = tx.color.toUpperCase();
+function fitWidth(assetId, frac){
+  const a = imgAssets.get(assetId), { w: FW, h: FH } = baseDims();
+  return Math.min(frac, frac * 1.25 * FH * (a.w / a.h) / FW);
+}
+let replaceTarget = null;
+async function addImages(files){
+  if (!segs.length){ toast("請先加入影片，再把圖片放上去"); return; }
+  pause();
+  let snapped = false, n = 0, last = null;
+  for (const f of files){
+    let asset;
+    try { asset = await loadAsset(f); } catch(e){ toast(e.message, 5000); continue; }
+    if (!snapped){ snapshot(); snapped = true; }
+    const off = 0.04 * n++;
+    last = { id: nextId++, kind: "image", asset, ...newSpan(5), x: Math.min(0.9, 0.5 + off), y: Math.min(0.9, 0.5 + off), w: fitWidth(asset, 0.4), opacity: 1, radius: 0 };
+    layers.push(last);
+  }
+  if (!last) return;
+  selLayer = last.id;
+  if (playT < last.start || playT >= last.end){ playT = last.start; showFrame(playT); }
+  render();
+  toast("已放上圖片：拖曳可以移動，拉四個角落的圓點可以調整大小", 4000);
+}
+async function replaceImage(file){
+  const L = layerById(replaceTarget); replaceTarget = null;
+  if (!isImgLayer(L)) return;
+  let asset; try { asset = await loadAsset(file); } catch(e){ toast(e.message, 5000); return; }
+  snapshot();
+  const old = imgAssets.get(L.asset), a = imgAssets.get(asset);
+  if (old){ L.w = L.w * Math.sqrt((old.h / old.w) / (a.h / a.w)); }   // keep about the same area
+  L.asset = asset;
+  refreshLayers(); toast("已換成新圖片");
+}
+$("addImgBtn").onclick = () => { replaceTarget = null; $("imgIn").click(); };
+$("imgReplace").onclick = () => { replaceTarget = selLayer; $("imgIn").click(); };
+$("imgIn").addEventListener("change", e => {
+  const files = [...e.target.files]; e.target.value = "";
+  if (!files.length) return;
+  if (replaceTarget != null) replaceImage(files[0]); else addImages(files);
+});
+document.addEventListener("paste", e => {
+  const tag = e.target.tagName;
+  if (tag === "TEXTAREA" || tag === "INPUT") return;
+  const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === "file" && i.type.startsWith("image/")).map(i => i.getAsFile()).filter(Boolean);
+  if (!files.length) return;
+  e.preventDefault();
+  addImages(files.map((f, i) => new File([f], `貼上的圖片${files.length > 1 ? " " + (i + 1) : ""}.png`, { type: f.type })));
+});
+
+function deleteLayer(){
+  const L = layerById(selLayer); if (!L) return;
+  pause(); snapshot();
+  layers = layers.filter(t => t.id !== L.id); selLayer = null;
+  render(); toast(isImgLayer(L) ? "已刪除圖片" : "已刪除文字");
+}
+function renderLayerPanel(){
+  const L = layerById(selLayer);
+  $("textCard").hidden = !L;
+  if (!L) return;
+  const img = isImgLayer(L);
+  $("layerTitle").textContent = img ? "圖片" : "文字";
+  $("imgProps").hidden = !img; $("textProps").hidden = img;
+  $("tDelBtn").textContent = img ? "刪除這張圖片" : "刪除這段文字";
+  const idx = layers.indexOf(L);
+  $("toTopBtn").disabled = idx === layers.length - 1; $("toBottomBtn").disabled = idx === 0;
+  $("textTime").innerHTML = `<b>${fmt(L.start)}</b> → <b>${fmt(L.end)}</b>，共 <b>${fmt(L.end - L.start)}</b>`;
+  if (img){
+    const a = imgAssets.get(L.asset);
+    if (a && $("imgThumb").getAttribute("src") !== a.url) $("imgThumb").src = a.url;
+    $("imgName").textContent = a ? `${a.name} · ${a.w}×${a.h}` : "";
+    $("imgSize").value = Math.round(L.w * 100); $("imgSizeOut").textContent = Math.round(L.w * 100) + "%";
+    $("imgOpacity").value = Math.round(L.opacity * 100); $("imgOpacityOut").textContent = Math.round(L.opacity * 100) + "%";
+    $("imgRadius").value = L.radius; $("imgRadiusOut").textContent = L.radius;
+    return;
+  }
+  if (document.activeElement !== $("textInput")) $("textInput").value = L.text;
+  const c = L.color.toUpperCase();
   let preset = false;
   [...$("swatches").querySelectorAll(".sw")].forEach(b => { const on = b.dataset.c === c; preset = preset || on; b.classList.toggle("on", on); });
   $("customWrap").classList.toggle("on", !preset);
-  if (!preset){ $("customWrap").style.background = tx.color; $("customWrap").style.color = inkFor(tx.color); }
+  if (!preset){ $("customWrap").style.background = L.color; $("customWrap").style.color = inkFor(L.color); }
   else { $("customWrap").style.background = ""; $("customWrap").style.color = ""; }
-  $("customColor").value = tx.color.toLowerCase();
-  [...$("styleChips").children].forEach(b => b.classList.toggle("on", b.dataset.st === tx.style));
-  $("textSize").value = tx.size; $("textSizeOut").textContent = tx.size;
-  $("textTime").innerHTML = `<b>${fmt(tx.start)}</b> → <b>${fmt(tx.end)}</b>，共 <b>${fmt(tx.end - tx.start)}</b>`;
-}
-function editText(fn, keepSnap){
-  const tx = textById(selText); if (!tx) return;
-  if (!keepSnap || !editSnapTaken){ snapshot(); editSnapTaken = !!keepSnap; }
-  fn(tx);
-  lastTextStyle = { color: tx.color, style: tx.style, size: tx.size };
-  refreshText();
+  $("customColor").value = L.color.toLowerCase();
+  [...$("styleChips").children].forEach(b => b.classList.toggle("on", b.dataset.st === L.style));
+  $("textSize").value = L.size; $("textSizeOut").textContent = L.size;
 }
 let editSnapTaken = false;
+function editLayer(fn, keepSnap){
+  const L = layerById(selLayer); if (!L) return;
+  if (!keepSnap || !editSnapTaken){ snapshot(); editSnapTaken = !!keepSnap; }
+  fn(L);
+  if (!isImgLayer(L)) lastTextStyle = { color: L.color, style: L.style, size: L.size };
+  refreshLayers();
+}
+const endSnap = () => { editSnapTaken = false; };
 TEXT_COLORS.forEach(c => {
   const b = document.createElement("button"); b.className = "sw"; b.dataset.c = c; b.style.background = c; b.title = c; b.setAttribute("aria-label", "顏色 " + c);
-  b.onclick = () => editText(tx => tx.color = c);
+  b.onclick = () => editLayer(L => L.color = c);
   $("swatches").insertBefore(b, $("customWrap"));
 });
-$("customColor").addEventListener("input", e => editText(tx => tx.color = e.target.value.toUpperCase(), true));
-$("customColor").addEventListener("change", () => { editSnapTaken = false; });
-[...$("styleChips").children].forEach(b => b.onclick = () => editText(tx => tx.style = b.dataset.st));
-$("textSize").addEventListener("input", e => editText(tx => tx.size = Number(e.target.value), true));
-$("textSize").addEventListener("change", () => { editSnapTaken = false; });
-$("textInput").addEventListener("input", e => editText(tx => tx.text = e.target.value, true));
-$("textInput").addEventListener("blur", () => { editSnapTaken = false; });
-$("tStartBtn").onclick = () => editText(tx => {
-  if (playT >= tx.end - 0.2){ const d = tx.end - tx.start; tx.start = playT; tx.end = playT + d; } else tx.start = playT;
+$("customColor").addEventListener("input", e => editLayer(L => L.color = e.target.value.toUpperCase(), true));
+$("customColor").addEventListener("change", endSnap);
+[...$("styleChips").children].forEach(b => b.onclick = () => editLayer(L => L.style = b.dataset.st));
+$("textSize").addEventListener("input", e => editLayer(L => L.size = Number(e.target.value), true));
+$("textSize").addEventListener("change", endSnap);
+$("textInput").addEventListener("input", e => editLayer(L => L.text = e.target.value, true));
+$("textInput").addEventListener("blur", endSnap);
+$("imgSize").addEventListener("input", e => editLayer(L => L.w = Number(e.target.value) / 100, true));
+$("imgOpacity").addEventListener("input", e => editLayer(L => L.opacity = Number(e.target.value) / 100, true));
+$("imgRadius").addEventListener("input", e => editLayer(L => L.radius = Number(e.target.value), true));
+["imgSize", "imgOpacity", "imgRadius"].forEach(id => $(id).addEventListener("change", endSnap));
+$("imgCenter").onclick = () => editLayer(L => { L.x = 0.5; L.y = 0.5; });
+$("imgCover").onclick = () => editLayer(L => {
+  const a = imgAssets.get(L.asset), { w: FW, h: FH } = baseDims();
+  L.x = 0.5; L.y = 0.5; L.w = Math.max(1, FH * (a.w / a.h) / FW);
+});
+$("tStartBtn").onclick = () => editLayer(L => {
+  if (playT >= L.end - 0.2){ const d = L.end - L.start; L.start = playT; L.end = playT + d; } else L.start = playT;
 });
 $("tEndBtn").onclick = () => {
-  const tx = textById(selText); if (!tx) return;
-  if (playT <= tx.start + 0.2){ toast("播放頭要在文字開始之後，才能設定結束時間"); return; }
-  editText(t => t.end = playT);
+  const L = layerById(selLayer); if (!L) return;
+  if (playT <= L.start + 0.2){ toast("播放頭要在開始時間之後，才能設定結束時間"); return; }
+  editLayer(x => x.end = playT);
 };
-$("tDelBtn").onclick = deleteText;
+$("tAllBtn").onclick = () => editLayer(L => { L.start = 0; L.end = total; });
+$("toTopBtn").onclick = () => editLayer(L => { layers = layers.filter(x => x !== L); layers.push(L); });
+$("toBottomBtn").onclick = () => editLayer(L => { layers = layers.filter(x => x !== L); layers.unshift(L); });
+$("tDelBtn").onclick = deleteLayer;
 $("addTextBtn").onclick = addText;
 
 /* ---------- controls ---------- */
@@ -3316,8 +3532,8 @@ document.addEventListener("keydown", e => {
   else if (k === "q"){ e.preventDefault(); delLeft(); }
   else if (k === "w"){ e.preventDefault(); delRight(); }
   else if (k === "t"){ e.preventDefault(); addText(); }
-  else if (e.key === "Escape" && selText != null){ selText = null; refreshText(); }
-  else if (e.key === "Delete" || e.key === "Backspace"){ e.preventDefault(); selText != null ? deleteText() : delSel(); }
+  else if (e.key === "Escape" && selLayer != null){ selLayer = null; refreshLayers(); }
+  else if (e.key === "Delete" || e.key === "Backspace"){ e.preventDefault(); selLayer != null ? deleteLayer() : delSel(); }
   else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && tag !== "INPUT"){
     e.preventDefault(); pause();
     const d = (e.shiftKey ? 1 : 1/FPS) * (e.key === "ArrowLeft" ? -1 : 1);
@@ -3562,7 +3778,7 @@ async function runExport(){
       const sc = Math.min(W / v.videoWidth, H / v.videoHeight);
       const dw = v.videoWidth * sc, dh = v.videoHeight * sc;
       ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
-      drawTexts(ctx, W, H, t);
+      drawLayers(ctx, W, H, t);
       const frame = new VideoFrame(canvas, { timestamp: Math.round(k * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
       venc.encode(frame, { keyFrame: k % (FPS * 2) === 0 });
       frame.close();
