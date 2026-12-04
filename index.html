@@ -421,6 +421,13 @@ textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:58px;b
         <div class="chips" id="rChips"></div>
       </div>
       <label class="check"><input type="checkbox" id="keepAudio" checked> 保留聲音</label>
+      <div class="field" id="cleanField" hidden>
+        <label class="check"><input type="checkbox" id="alsoClean"> 同時輸出一份沒有文字的版本</label>
+        <div class="chips" id="cleanChips" hidden>
+          <button class="chip on" data-cm="text">只拿掉文字</button>
+          <button class="chip" data-cm="all" id="cleanAllChip">文字和圖片都拿掉</button>
+        </div>
+      </div>
       <div class="est"><span>預估檔案大小</span><strong id="estSize">—</strong></div>
       <div class="warn" id="noCodec" hidden></div>
     </div>
@@ -434,6 +441,7 @@ textarea{font:inherit;color:inherit;width:100%;resize:vertical;min-height:58px;b
     <div class="actions">
       <button class="btn" id="cancelBtn" hidden>取消匯出</button>
       <button class="btn primary" id="startBtn">開始匯出</button>
+      <button class="btn" id="saveCleanBtn" hidden>儲存無文字版</button>
       <button class="btn primary" id="saveBtn" hidden>儲存影片檔</button>
     </div>
   </div>
@@ -3120,10 +3128,10 @@ function inkFor(hex){
 }
 function rrect(ctx, x, y, w, h, r){ ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
 // Draws every layer visible at time t onto a W×H canvas, bottom to top; returns hit boxes.
-function drawLayers(ctx, W, H, t){
+function drawLayers(ctx, W, H, t, keep){
   const boxes = [];
   for (const L of layers){
-    if (t < L.start || t >= L.end) continue;
+    if (t < L.start || t >= L.end || (keep && !keep(L))) continue;
     if (isImgLayer(L)){
       const a = imgAssets.get(L.asset); if (!a) continue;
       const w = L.w * W, h = w * a.h / a.w, x = L.x * W - w / 2, y = L.y * H - h / 2;
@@ -3616,7 +3624,22 @@ async function buildAudio(progress){
 }
 
 /* ---------- export ---------- */
-let exporting = false, cancelled = false, resultBlob = null, resultName = "";
+let exporting = false, cancelled = false, resultBlob = null, resultName = "", cleanBlob = null, cleanName = "";
+let cleanMode = "text";
+try { $("alsoClean").checked = localStorage.getItem("macaron.alsoClean") === "1"; } catch(e){}
+const cleanKeep = () => cleanMode === "all" ? (() => false) : (L => isImgLayer(L));
+const cleanApplies = () => $("alsoClean").checked && layers.some(L => !cleanKeep()(L));
+function syncClean(){
+  const hasLayers = layers.length > 0, hasImg = layers.some(isImgLayer);
+  $("cleanField").hidden = !hasLayers;
+  if (!hasImg && cleanMode === "all") cleanMode = "text";
+  $("cleanAllChip").hidden = !hasImg;
+  $("cleanChips").hidden = !$("alsoClean").checked || !hasImg;
+  [...$("cleanChips").children].forEach(b => b.classList.toggle("on", b.dataset.cm === cleanMode));
+  const onlyImgs = hasLayers && !layers.some(L => !isImgLayer(L));
+  $("alsoClean").parentElement.lastChild.textContent = onlyImgs ? " 同時輸出一份沒有圖片的版本" : " 同時輸出一份沒有文字的版本";
+  if (onlyImgs) cleanMode = "all";
+}
 let quality = "std", resChoice = 0, hevcOK = false;
 const BPP = { high: 0.11, std: 0.065, small: 0.04 };
 
@@ -3645,9 +3668,10 @@ function vBitrate(){
   return Math.max(600_000, Math.round(W * H * FPS * BPP[quality] * (codecKind() === "hevc" ? 0.6 : 1)));
 }
 function updateEstimate(){
-  const bits = (vBitrate() + ($("keepAudio").checked ? 128_000 : 0)) * total;
+  const two = cleanApplies();
+  const bits = (vBitrate() + ($("keepAudio").checked ? 128_000 : 0)) * total * (two ? 2 : 1);
   const mb = bits / 8 / 1024 / 1024;
-  $("estSize").textContent = mb < 1 ? "不到 1 MB" : `約 ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
+  $("estSize").textContent = (two ? "兩支共" : "") + (mb < 1 ? "不到 1 MB" : `約 ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`);
 }
 async function pickVideoConfig(kind, W, H, bitrate){
   const cands = kind === "hevc"
@@ -3676,6 +3700,7 @@ async function openSheet(){
   resetSheet();
   const rc = $("rChips"); rc.textContent = "";
   if (resChoice >= resOptions().length) resChoice = 0;
+  syncClean();
   resOptions().forEach((o, i) => { const b = document.createElement("button"); b.className = "chip" + (i === resChoice ? " on" : ""); b.textContent = o.label;
     b.onclick = () => { resChoice = i; [...rc.children].forEach((c, j) => c.classList.toggle("on", j === i)); updateEstimate(); }; rc.appendChild(b); });
   updateEstimate();
@@ -3692,7 +3717,7 @@ async function openSheet(){
 }
 function resetSheet(){
   $("sheetForm").hidden = false; $("progBox").hidden = true; $("doneBox").hidden = true; $("noCodec").hidden = true;
-  $("startBtn").hidden = false; $("startBtn").disabled = false; $("saveBtn").hidden = true; $("cancelBtn").hidden = true;
+  $("startBtn").hidden = false; $("startBtn").disabled = false; $("saveBtn").hidden = true; $("saveCleanBtn").hidden = true; $("cancelBtn").hidden = true;
 }
 function closeSheet(){ if (exporting) return; $("sheetBg").hidden = true; }
 $("exportOpen").onclick = openSheet;
@@ -3702,19 +3727,23 @@ $("sheetBg").addEventListener("pointerdown", e => { if (e.target === $("sheetBg"
 ["cAvc","cHevc","keepAudio"].forEach(id => $(id).addEventListener("change", updateEstimate));
 $("cancelBtn").onclick = () => { cancelled = true; $("progText").textContent = "正在停止…"; };
 $("startBtn").onclick = runExport;
-$("saveBtn").onclick = saveResult;
+$("saveBtn").onclick = () => saveBlob(resultBlob, resultName);
+$("saveCleanBtn").onclick = () => saveBlob(cleanBlob, cleanName);
+$("alsoClean").addEventListener("change", e => { try { localStorage.setItem("macaron.alsoClean", e.target.checked ? "1" : "0"); } catch(err){} syncClean(); updateEstimate(); });
+[...$("cleanChips").children].forEach(b => b.onclick = () => { cleanMode = b.dataset.cm; syncClean(); updateEstimate(); });
 
 function setProg(frac, text){ $("progBar").style.width = Math.round(frac * 100) + "%"; if (text) $("progText").textContent = text; }
 
 async function runExport(){
   if (exporting || !segs.length) return;
-  exporting = true; cancelled = false; resultBlob = null;
+  exporting = true; cancelled = false; resultBlob = null; cleanBlob = null;
   $("sheetForm").hidden = true; $("progBox").hidden = false; $("startBtn").hidden = true; $("cancelBtn").hidden = false; $("sheetClose").disabled = true;
   setProg(0, "準備中…");
   const t0 = performance.now();
   const helpers = [];
-  let venc, aenc;
+  let venc, venc2, aenc;
   try {
+    const keep = cleanKeep(), wantClean = cleanApplies(), modeAll = cleanMode === "all";
     const { W, H } = outDims(); const kind = codecKind(); const bitrate = vBitrate();
     const vcfg = await pickVideoConfig(kind, W, H, bitrate);
     if (!vcfg) throw new Error("這台電腦不支援這個格式的編碼，請改用 H.264 或較低解析度。");
@@ -3735,9 +3764,16 @@ async function runExport(){
       fastStart: "in-memory",
       firstTimestampBehavior: "offset"
     });
+    const muxer2 = wantClean ? new Mp4Muxer.Muxer({
+      target: new Mp4Muxer.ArrayBufferTarget(),
+      video: { codec: kind, width: W, height: H, frameRate: FPS },
+      audio: audio ? { codec: acfg.mux, numberOfChannels: 2, sampleRate: SR } : undefined,
+      fastStart: "in-memory",
+      firstTimestampBehavior: "offset"
+    }) : null;
     let encErr = null;
     if (audio){
-      aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => encErr = e });
+      aenc = new AudioEncoder({ output: (c, m) => { muxer.addAudioChunk(c, m); if (muxer2) muxer2.addAudioChunk(c, m); }, error: e => encErr = e });
       aenc.configure(acfg.cfg);
       const [L, R] = audio; const S = L.length, CH = 4800;
       for (let off = 0; off < S; off += CH){
@@ -3753,6 +3789,10 @@ async function runExport(){
     // video frames
     venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: e => encErr = e });
     venc.configure(vcfg);
+    if (wantClean){
+      venc2 = new VideoEncoder({ output: (c, m) => muxer2.addVideoChunk(c, m), error: e => encErr = e });
+      venc2.configure(vcfg);
+    }
     const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext("2d", { alpha: false });
     const vids = {};
@@ -3774,34 +3814,51 @@ async function runExport(){
       const src = srcById(s.src);
       const target = Math.min(s.b - 0.001, src.duration - 0.001, s.a + Lc.local * s.speed);
       await seekTo(v, Math.max(0, target));
-      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
       const sc = Math.min(W / v.videoWidth, H / v.videoHeight);
       const dw = v.videoWidth * sc, dh = v.videoHeight * sc;
-      ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
-      drawLayers(ctx, W, H, t);
-      const frame = new VideoFrame(canvas, { timestamp: Math.round(k * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
-      venc.encode(frame, { keyFrame: k % (FPS * 2) === 0 });
+      const paint = filter => { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh); drawLayers(ctx, W, H, t, filter); };
+      const ts = { timestamp: Math.round(k * 1e6 / FPS), duration: Math.round(1e6 / FPS) }, key = { keyFrame: k % (FPS * 2) === 0 };
+      const differs = wantClean && layers.some(L => !keep(L) && t >= L.start && t < L.end);
+      if (wantClean && differs){
+        paint(keep);
+        const f2 = new VideoFrame(canvas, ts); venc2.encode(f2, key); f2.close();
+      }
+      paint(null);
+      const frame = new VideoFrame(canvas, ts);
+      venc.encode(frame, key);
+      if (wantClean && !differs) venc2.encode(frame, key);
       frame.close();
-      while (venc.encodeQueueSize > 6) await sleep(2);
+      while (venc.encodeQueueSize > 6 || (venc2 && venc2.encodeQueueSize > 6)) await sleep(2);
       if (k % 5 === 0 || k === N - 1){
         const el = (performance.now() - t0) / 1000;
         const frac = (k + 1) / N;
         const remain = frac > 0.02 ? Math.max(0, el / frac * (1 - frac)) : null;
-        setProg(base + (1 - base) * frac, `輸出畫面 ${k + 1} / ${N}` + (remain != null ? ` · 約剩 ${Math.ceil(remain)} 秒` : ""));
+        setProg(base + (1 - base) * frac, `輸出畫面 ${k + 1} / ${N}` + (wantClean ? "（兩個版本）" : "") + (remain != null ? ` · 約剩 ${Math.ceil(remain)} 秒` : ""));
       }
     }
     await venc.flush();
+    if (venc2) await venc2.flush();
     if (encErr) throw encErr;
     muxer.finalize();
     resultBlob = new Blob([muxer.target.buffer], { type: "video/mp4" });
     const first = srcById(segs[0].src).name.replace(/\.[^.]+$/, "");
     resultName = `${first}_剪輯.mp4`;
+    const cleanLabel = modeAll ? (layers.some(L => !isImgLayer(L)) ? "無文字無圖片版" : "無圖片版") : "無文字版";
+    if (muxer2){
+      muxer2.finalize();
+      cleanBlob = new Blob([muxer2.target.buffer], { type: "video/mp4" });
+      cleanName = `${first}_剪輯_${cleanLabel}.mp4`;
+    }
     setProg(1, "完成");
-    const mb = resultBlob.size / 1024 / 1024;
+    const size = b => { const mb = b.size / 1024 / 1024; return (mb < 10 ? mb.toFixed(1) : Math.round(mb)) + " MB"; };
     $("progBox").hidden = true;
     $("doneBox").hidden = false;
-    $("doneBox").innerHTML = `<b>匯出完成！</b> ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB · ${W}×${H} · ${fmt(total)} · ${kind === "hevc" ? "H.265" : "H.264"}` +
+    $("doneBox").innerHTML = `<b>匯出完成！</b> ${W}×${H} · ${fmt(total)} · ${kind === "hevc" ? "H.265" : "H.264"}<br>` +
+      (cleanBlob ? `完整版 ${size(resultBlob)} · ${cleanLabel} ${size(cleanBlob)}<br>兩支要分別按儲存。` : `${size(resultBlob)}`) +
       (($("keepAudio").checked && !audio) ? "<br>這支影片沒有可用的聲音，所以輸出的是無聲版本。" : "");
+    $("saveBtn").textContent = cleanBlob ? "儲存完整版" : "儲存影片檔";
+    $("saveCleanBtn").textContent = "儲存" + cleanLabel;
+    $("saveCleanBtn").hidden = !cleanBlob;
     $("saveBtn").hidden = false; $("saveBtn").focus();
   } catch(err){
     $("progBox").hidden = true;
@@ -3813,6 +3870,7 @@ async function runExport(){
     }
   } finally {
     try { if (venc && venc.state !== "closed") venc.close(); } catch(e){}
+    try { if (venc2 && venc2.state !== "closed") venc2.close(); } catch(e){}
     try { if (aenc && aenc.state !== "closed") aenc.close(); } catch(e){}
     helpers.forEach(v => { v.removeAttribute("src"); v.load(); v.remove(); });
     exporting = false; $("cancelBtn").hidden = true; $("sheetClose").disabled = false;
@@ -3826,23 +3884,23 @@ async function getDownloads(){
   return downloadsApi;
 }
 getDownloads();
-async function saveResult(){
-  if (!resultBlob) return;
+async function saveBlob(blob, name){
+  if (!blob) return;
   const dl = await getDownloads();
   if (dl){
-    try { await dl.save({ filename: resultName, data: resultBlob }); toast("已儲存"); }
+    try { await dl.save({ filename: name, data: blob }); toast("已儲存"); }
     catch(e){
       const code = e && e.code;
       if (code === "declined") toast("已取消儲存，可以再按一次");
       else if (code === "rate_limited") toast("已經有一個儲存視窗開著，請先處理它");
       else if (code === "too_large") toast("檔案太大，請改用「精簡」或較低解析度再匯出");
-      else fallbackSave();
+      else fallbackSave(blob, name);
     }
-  } else fallbackSave();
+  } else fallbackSave(blob, name);
 }
-function fallbackSave(){
+function fallbackSave(blob, name){
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(resultBlob); a.download = resultName;
+  a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   toast("開始下載");
